@@ -59,6 +59,18 @@ textarea { width: 100%; min-height: 90px; resize: vertical; }
 details summary { cursor: pointer; color: var(--soft); }
 .check { display: inline-flex; gap: 6px; align-items: center; font-size: .9rem; }
 
+/* Mes parties */
+.head { justify-content: space-between; align-items: start; margin-bottom: 4px; }
+.games { list-style: none; margin: 0 0 12px; padding: 0; border-top: 1px solid var(--line); max-height: 460px; overflow-y: auto; }
+.games li { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); }
+.games .open { flex: 1; min-width: 0; border: 0; border-radius: 0; background: none; text-align: left; padding: 8px 4px; }
+.games .open:hover { background: var(--penbg); }
+.games small { display: block; color: var(--soft); font-size: .875rem; }
+.games [data-del] { font-size: .875rem; padding: 4px 8px; }
+.file { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; position: relative; }
+.file:focus-within { outline: 3px solid var(--pen); outline-offset: 2px; }
+.file input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+
 /* Coach */
 #coach { min-height: 190px; }
 #coach ul { margin: 0 0 10px; padding-left: 1.1em; }

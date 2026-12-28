@@ -3,7 +3,7 @@ rem Telecharge la derniere version si besoin, puis ouvre l'outil.
 rem Aucun droit administrateur : tout reste dans votre dossier utilisateur.
 setlocal
 set "DIR=%LOCALAPPDATA%\EchecsCoach"
-set "URL=https://raw.githubusercontent.com/Axjox/Chess/HEAD"
+set "URL=https://raw.githubusercontent.com/Axjox/Chess/main"
 if not exist "%DIR%" mkdir "%DIR%"
 echo Recherche d'une mise a jour...
 curl -fsSL --connect-timeout 8 -o "%DIR%\version.new" "%URL%/version.json"

@@ -58,6 +58,39 @@ const out = process.argv[2];
     await p.waitForSelector('text=gagne : abandon');
     assert.deepEqual(p.errors, []);
   };
+  const history = async () => {
+    const p = await open();
+    await p.check('[value=ines]'); await p.check('[name=color][value=w]');
+    await p.click('button.main');
+    await p.play('e2', 'e4');
+    await p.waitForSelector('#moves tr td:nth-child(3) button');
+    await p.click('[data-act=library]');
+    await p.waitForSelector('.games li:has-text("En cours")');
+    await p.click('[data-open]'); // reprise
+    await p.waitForSelector('#moves td button');
+    await p.play('d2', 'd4');
+    await p.waitForSelector('#moves tr:nth-child(2) td:nth-child(3) button', { timeout: 15000 });
+    await p.click('[data-act=resign]');
+    await p.click('[data-act=library]');
+    await p.waitForSelector('.games li:has-text("Perdue")');
+    await p.reload(); // l'historique survit au rechargement
+    await p.click('[data-act=library]');
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act=exportAll]')]);
+    const file = await dl.path();
+    await p.setInputFiles('#pgnFile', file);
+    await p.waitForSelector('text=1 déjà présente');
+    await p.click('[data-del]'); await p.click('[data-del]');
+    await p.waitForSelector('text=Aucune partie pour l’instant');
+    await p.setInputFiles('#pgnFile', file);
+    await p.waitForSelector('text=1 partie(s) importée(s)');
+    await p.waitForSelector('.games li:has-text("Inès (1000) Perdue")');
+    await p.click('[data-open]');
+    await p.waitForSelector('#graph', { timeout: 30000 }); // analyse relancée toute seule
+    await p.click('[data-act=library]');
+    await p.waitForSelector('text=Précision moyenne');
+    await p.shot('7-mes-parties');
+    assert.deepEqual(p.errors, []);
+  };
   const black = async () => {
     const p = await open({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
     await p.check('[value=custom]'); await p.check('[name=color][value=b]');
@@ -89,7 +122,7 @@ const out = process.argv[2];
     await p.shot('6-analyse');
     assert.deepEqual(p.errors, []);
   };
-  await Promise.all([playGame(), black(), importPgn()]);
+  await Promise.all([playGame(), history(), black(), importPgn()]);
   await browser.close();
   console.log('e2e ok');
 })().catch((e) => { console.error(e); process.exit(1); });

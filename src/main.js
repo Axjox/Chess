@@ -5,6 +5,8 @@ import { BOTS, STYLES, botMove } from './bot.js';
 import { parseOpenings, openingAt } from './openings.js';
 import { report, reasons, describeEval, describeThreat, flipTurn, winPct, pvMoves, LABELS } from './explain.js';
 
+import { library, newId, outcomeFor, accuracyOf, toPgn, fromPgn, splitPgn } from './library.js';
+
 const REPO = 'Axjox/Chess';
 const START = new Chess().fen();
 const $ = (s, r = document) => r.querySelector(s);
@@ -71,7 +73,14 @@ const fenAt = (n) => (n ? game.moves[n - 1].fen : game.startFen);
 const history = (n = game.moves.length) => game.moves.slice(0, n).map((m) => m.uci);
 const live = () => game && view === game.moves.length && !game.over;
 const turnOf = (fen) => fen.split(' ')[1];
-const save = () => store.set('game', game && { ...game, moves: game.moves });
+const save = () => {
+  store.set('current', game?.id ?? null);
+  if (game?.moves.length) library.put(game).catch(() => { libraryDown = true; });
+};
+let libraryDown = false;  // stockage refusé par le navigateur
+let screen = 'setup';     // écran affiché hors partie : 'setup' ou 'library'
+let filter = 'all';
+let notice = '';
 
 const ground = Chessground($('#board'), {
   coordinates: true,
@@ -195,7 +204,7 @@ function graphHtml() {
 }
 
 function drawSide() {
-  if (!game) return drawSetup();
+  if (!game) return screen === 'library' ? drawLibrary() : drawSetup();
   const o = openingAt(names, game.startFen === START ? history(view) : []);
   const myTurn = live() && game.bot && turnOf(fenAt(view)) === game.human;
   const c = new Chess(fenAt(view));
@@ -217,6 +226,7 @@ function drawSide() {
       ${live() ? `<button data-act="undo" ${myTurn && game.moves.length > 1 ? '' : 'disabled'}>Reprendre le coup</button><button data-act="resign">Abandonner</button>` : ''}
       <button data-act="pgn">Copier le PGN</button>
       <button data-act="new">Nouvelle partie</button>
+      <button data-act="library">Mes parties</button>
     </div>
     <div class="row">
       <label class="check"><input type="checkbox" data-pref="coach" ${prefs.coach ? 'checked' : ''}> Coach en direct</label>
@@ -233,7 +243,7 @@ function drawSide() {
 function drawSetup() {
   const stats = store.get('stats', {});
   side.innerHTML = `
-    <h2>Choisissez votre adversaire</h2>
+    <div class="row head"><h2>Choisissez votre adversaire</h2><button data-act="library">Mes parties</button></div>
     <form id="setup">
       <ul class="bots">${BOTS.map((b) => {
         const s = stats[b.id];
@@ -253,6 +263,69 @@ function drawSetup() {
     </details>`;
 }
 
+async function drawLibrary() {
+  let games = [];
+  try { games = await library.all(); } catch { libraryDown = true; }
+  if (game || screen !== 'library') return;
+  const done = games.filter(outcomeFor);
+  const count = (k) => done.filter((g) => outcomeFor(g) === k).length;
+  const accs = done.map((g) => accuracyOf(g, g.human)).filter((a) => a != null);
+  const FILTERS = { all: 'Toutes', w: 'Gagnées', l: 'Perdues', d: 'Nulles', open: 'En cours', other: 'Importées' };
+  const kind = (g) => outcomeFor(g) ?? (g.bot ? 'open' : 'other');
+  const shown = games.filter((g) => filter === 'all' || kind(g) === filter);
+  const label = { w: ['Gagnée', 'good'], l: ['Perdue', 'bad'], d: ['Nulle', ''], open: ['En cours', 'warn'], other: ['Importée', ''] };
+  const day = new Intl.DateTimeFormat('fr', { dateStyle: 'medium', timeStyle: 'short' });
+  const item = (g) => {
+    const [t, tone] = label[kind(g)];
+    const o = g.startFen === START && openingAt(names, g.moves.map((m) => m.uci));
+    const acc = g.bot ? accuracyOf(g, g.human) : null;
+    const title = g.bot ? `${g.bot.name} (${g.bot.elo})` : g.result || 'Partie importée';
+    return `<li><button class="open" data-open="${g.id}"><b>${esc(title)}</b> <span class="${tone}">${t}</span>
+      <small>${esc(day.format(g.date))}, ${Math.ceil(g.moves.length / 2)} coups${acc != null ? `, précision ${acc} %` : ''}${o ? `<br>${esc(o.name)}` : ''}</small></button>
+      <button data-del="${g.id}" aria-label="Supprimer la partie contre ${esc(title)}">Supprimer</button></li>`;
+  };
+  side.innerHTML = `
+    <div class="row head"><h2>Mes parties</h2><button data-act="home">Nouvelle partie</button></div>
+    ${libraryDown ? '<p class="bad" role="alert">Votre navigateur refuse le stockage local : les parties ne sont pas conservées. Quittez la navigation privée ou autorisez le stockage.</p>' : ''}
+    ${done.length ? `<p>${done.length} partie${done.length > 1 ? 's' : ''} : ${count('w')} V, ${count('d')} N, ${count('l')} D.${accs.length ? ` Précision moyenne : ${Math.round(accs.reduce((a, b) => a + b, 0) / accs.length)} %.` : ''}</p>` : ''}
+    ${games.length ? `<p><label>Afficher <select id="filter">${Object.entries(FILTERS).map(([k, v]) => `<option value="${k}" ${k === filter ? 'selected' : ''}>${v}</option>`).join('')}</select></label></p>` : '<p>Aucune partie pour l’instant. Chaque partie jouée ou importée apparaîtra ici.</p>'}
+    <ul class="games">${shown.map(item).join('')}</ul>
+    ${games.length && !shown.length ? '<p>Aucune partie dans cette catégorie.</p>' : ''}
+    <div class="row tools"><button data-act="exportAll" ${games.length ? '' : 'disabled'}>Exporter toutes les parties</button>
+      <label class="file">Importer un fichier PGN<input type="file" id="pgnFile" accept=".pgn,.txt"></label></div>
+    <p class="evalword" role="status">${esc(notice)}</p>
+    <p class="evalword">Les parties restent dans ce navigateur. Exportez-les pour les sauvegarder ou les passer sur un autre appareil.</p>`;
+  notice = '';
+}
+async function openStored(id) {
+  const g = await library.get(id);
+  if (!g) return drawLibrary();
+  open(g);
+  if (g.over && g.moves.some((m) => !m.report)) runReview();
+}
+async function importFile(file) {
+  const have = new Set((await library.all()).map((g) => g.id));
+  let ok = 0, dup = 0, bad = 0;
+  for (const t of splitPgn(await file.text())) {
+    try {
+      const g = fromPgn(t, BOTS, STYLES);
+      if (have.has(g.id)) { dup++; continue; }
+      await library.put(g);
+      have.add(g.id);
+      ok++;
+    } catch { bad++; }
+  }
+  notice = `${ok} partie(s) importée(s)` + (dup ? `, ${dup} déjà présente(s)` : '') + (bad ? `, ${bad} illisible(s)` : '') + '.';
+  filter = 'all';
+  drawLibrary();
+}
+function leave(to) {
+  token++;
+  coachEngine?.cancel(); botEngine?.cancel();
+  game = null; screen = to; clearNote(); orientation = 'white';
+  save(); draw();
+}
+
 function draw() { drawBoard(); drawPlayers(); drawEval(); drawSide(); $('#nav').style.visibility = game ? '' : 'hidden'; }
 function clearNote() { note = null; preview = null; whatIf = false; shapes = []; hintStep = 0; }
 
@@ -265,7 +338,7 @@ function newGame(startFen = START) {
   const bot = BOTS.find((b) => b.id === prefs.bot) ??
     { id: 'custom', name: 'Bot', elo: prefs.elo, style: prefs.style === 'hasard' ? pick(Object.keys(STYLES)) : prefs.style };
   const human = prefs.color === 'r' ? pick(['w', 'b']) : prefs.color;
-  open({ startFen, moves: [], human, bot: { id: bot.id, name: bot.name, elo: bot.elo, style: bot.style }, over: false, result: '' });
+  open({ id: newId(), date: Date.now(), startFen, moves: [], human, bot: { id: bot.id, name: bot.name, elo: bot.elo, style: bot.style }, over: false, result: '' });
 }
 function open(g) {
   token++;
@@ -430,17 +503,6 @@ async function threat() {
   draw();
 }
 
-function pgn() {
-  const c = new Chess(game.startFen);
-  const me = 'Vous', bot = game.bot ? `${game.bot.name} (${game.bot.elo})` : '?';
-  c.setHeader('Event', 'Échecs Coach');
-  c.setHeader('Date', new Date().toISOString().slice(0, 10).replaceAll('-', '.'));
-  c.setHeader('White', game.bot ? (game.human === 'w' ? me : bot) : '?');
-  c.setHeader('Black', game.bot ? (game.human === 'b' ? me : bot) : '?');
-  c.setHeader('Result', game.outcome ?? '*');
-  for (const m of game.moves) c.move(m.uci);
-  return c.pgn();
-}
 function importGame(text, play) {
   const err = (t) => { $('#importErr').textContent = t; };
   text = text.trim();
@@ -448,17 +510,14 @@ function importGame(text, play) {
   const c = new Chess();
   try {
     c.load(text);
-    return play ? newGame(c.fen()) : open({ startFen: c.fen(), moves: [], human: 'w', bot: null, over: true, result: '' });
+    return play ? newGame(c.fen()) : open({ id: newId(), date: Date.now(), startFen: c.fen(), moves: [], human: 'w', bot: null, over: true, result: '' });
   } catch { if (play) return err('Cette FEN n’est pas valide.'); }
-  try { c.loadPgn(text); } catch { return err('Ce texte n’est ni un PGN ni une FEN lisible.'); }
-  const h = c.history({ verbose: true });
-  if (!h.length) return err('Ce PGN ne contient aucun coup.');
-  const head = c.getHeaders();
-  open({
-    startFen: h[0].before, human: 'w', bot: null, over: true, outcome: head.Result,
-    result: head.White && head.White !== '?' ? `${head.White} contre ${head.Black}` : '',
-    moves: h.map((m) => ({ uci: m.lan, san: pvMoves(m.before, [m.lan])[0].san, fen: m.after, report: null })),
-  });
+  const games = splitPgn(text);
+  if (games.length > 1) return err('Il y a plusieurs parties : importez le fichier depuis « Mes parties ».');
+  let g;
+  try { g = fromPgn(text, BOTS, STYLES); } catch { return err('Ce texte n’est ni un PGN ni une FEN lisible.'); }
+  g.over = true;
+  open(g);
   runReview();
 }
 
@@ -474,9 +533,19 @@ const actions = {
     clearNote(); save(); draw(); proceed();
   },
   resign() { token++; botEngine.cancel(); end('l', 'abandon'); clearNote(); save(); draw(); },
-  new() { token++; coachEngine?.cancel(); botEngine?.cancel(); game = null; clearNote(); orientation = 'white'; store.set('game', null); draw(); },
+  new() { leave('setup'); },
+  home() { leave('setup'); },
+  library() { leave('library'); },
+  async exportAll() {
+    const text = (await library.all()).map(toPgn).join('\n\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/x-chess-pgn' }));
+    a.download = `mes-parties-${new Date().toISOString().slice(0, 10)}.pgn`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  },
   async pgn(b) {
-    try { await navigator.clipboard.writeText(pgn()); b.textContent = 'PGN copié'; } catch { note = `<h2>PGN de la partie</h2><textarea readonly>${esc(pgn())}</textarea>`; drawSide(); }
+    try { await navigator.clipboard.writeText(toPgn(game)); b.textContent = 'PGN copié'; } catch { note = `<h2>PGN de la partie</h2><textarea readonly>${esc(toPgn(game))}</textarea>`; drawSide(); }
   },
   import() { importGame($('#import').value, false); },
   playfen() { importGame($('#import').value, true); },
@@ -496,7 +565,12 @@ side.addEventListener('click', (ev) => {
     return go(Math.round(((ev.clientX - r.left) / r.width) * game.moves.length));
   }
   if (!b) return;
-  if (b.dataset.act) actions[b.dataset.act](b);
+  if (b.dataset.open) openStored(b.dataset.open);
+  else if (b.dataset.del) {
+    // Deux clics : le premier demande confirmation sur le bouton lui-même.
+    if (b.dataset.sure) library.remove(b.dataset.del).then(drawLibrary);
+    else { b.dataset.sure = '1'; b.textContent = 'Confirmer'; b.classList.add('bad'); }
+  } else if (b.dataset.act) actions[b.dataset.act](b);
   else if (b.dataset.view) go(+b.dataset.view);
   else if (b.dataset.fen) {
     note ??= coachHtml(); // garde l'explication affichée pendant qu'on suit la variante
@@ -511,6 +585,8 @@ side.addEventListener('input', (ev) => {
   if (['elo', 'style'].includes(ev.target.name)) $('[value=custom]', side).checked = true;
 });
 side.addEventListener('change', (ev) => {
+  if (ev.target.id === 'filter') { filter = ev.target.value; return drawLibrary(); }
+  if (ev.target.id === 'pgnFile' && ev.target.files[0]) return importFile(ev.target.files[0]);
   const k = ev.target.dataset.pref;
   if (!k) return;
   prefs[k] = ev.target.checked;
@@ -535,13 +611,23 @@ addEventListener('keydown', (ev) => {
 });
 
 // --- Mise à jour -----------------------------------------------------------
-// Compare la version locale à celle du dépôt ; silencieux hors ligne.
-fetch(`https://raw.githubusercontent.com/${REPO}/HEAD/version.json`, { cache: 'no-store' }).then((r) => r.json()).then((v) => {
+// Version site : le service worker garde l'outil disponible hors ligne et sert
+// toujours la dernière version. Version fichier : on compare avec le dépôt.
+const online = location.protocol === 'https:';
+if (online) navigator.serviceWorker?.register('sw.js').catch(() => {});
+else fetch(`https://raw.githubusercontent.com/${REPO}/main/version.json`, { cache: 'no-store' }).then((r) => r.json()).then((v) => {
   if (v.version && v.version !== VERSION) {
     $('#update').hidden = false;
-    $('#update').href = `https://github.com/${REPO}/blob/HEAD/echecs.html`;
+    $('#update').href = `https://github.com/${REPO}/blob/main/echecs.html`;
   }
 }).catch(() => {});
 
-const saved = store.get('game', null);
-if (saved) open(saved); else draw();
+(async () => {
+  // Reprise de la partie en cours (et de celle d'avant l'historique).
+  const old = store.get('game', null);
+  let g = old && { id: newId(), date: Date.now(), ...old };
+  try { localStorage.removeItem('echecs.game'); } catch { /* stockage bloqué */ }
+  const id = store.get('current', null);
+  if (!g && id) g = await library.get(id).catch(() => null);
+  if (g) open(g); else draw();
+})();
