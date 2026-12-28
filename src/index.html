@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Échecs Coach</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 45 45'><rect width='45' height='45' rx='8' fill='%233f7564'/><path d='M22 10c10.500 1 16.500 8 16 29H15c0-9 10-6.500 8-21-3 4-7 6-10 9l-3-2 5-10c1-3 3-4 7-5z' fill='%23eef3e6'/></svg>">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header>
+  <h1>Échecs Coach</h1>
+  <p id="engine" role="status">Chargement de Stockfish…</p>
+  <a id="update" hidden target="_blank" rel="noopener">Nouvelle version disponible</a>
+</header>
+<main>
+  <section id="table" aria-label="Échiquier">
+    <div class="player" id="top"></div>
+    <div id="boardrow">
+      <div id="evalbar" role="img"><i></i></div>
+      <div id="board"></div>
+    </div>
+    <div class="player" id="bottom"></div>
+    <div id="promo" hidden role="dialog" aria-label="Choisir la promotion"></div>
+    <nav id="nav" aria-label="Parcourir la partie">
+      <button data-nav="first" aria-label="Début">⏮</button>
+      <button data-nav="prev" aria-label="Coup précédent">◀</button>
+      <button data-nav="next" aria-label="Coup suivant">▶</button>
+      <button data-nav="last" aria-label="Dernier coup">⏭</button>
+      <button id="flip">Retourner</button>
+    </nav>
+  </section>
+  <section id="side"></section>
+</main>
+<script id="assets">/*ASSETS*/</script>
+<script>/*JS*/</script>
+</body>
+</html>

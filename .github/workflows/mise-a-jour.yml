@@ -1,0 +1,33 @@
+# Garde echecs.html à jour : à chaque modification du code, et chaque lundi
+# avec la dernière version de Stockfish. Rien n'est publié si un test échoue.
+name: Mise à jour
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: mise-a-jour
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - if: github.event_name != 'push'
+        run: npm install -D --ignore-scripts stockfish@latest
+      - run: npm test
+      - run: npm run build
+      - name: Enregistrer si quelque chose a changé
+        run: |
+          git add echecs.html version.json package.json package-lock.json
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Mise à jour automatique de echecs.html'
+          git push

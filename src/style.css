@@ -1,0 +1,109 @@
+/* Salle de tournoi : tapis vert, feuille de partie, notes du coach au stylo bleu. */
+:root {
+  --mat: #dbe5df; --sheet: #fbfdfc; --ink: #18312a; --soft: #536b62; --line: #b9cbc2;
+  --green: #3f7564; --light: #eef3e6; --dark: #6d9c89; --pen: #2446a8; --penbg: #e6ebf9;
+  --good: #1f7a4d; --warn: #96600a; --bad: #b3261e;
+  color-scheme: light;
+  font: 16px/1.5 'Schibsted Grotesk Variable', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --mat: #14251f; --sheet: #1c322a; --ink: #e6f0ea; --soft: #a3bbb0; --line: #38554a; --green: #5fa38d;
+    --light: #dfe8d8; --dark: #5b8a77; --pen: #a9bcff; --penbg: #253759; --good: #71d3a0; --warn: #f0be6a; --bad: #ff9c92; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--mat); color: var(--ink); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; padding: 14px 24px 6px; max-width: 1240px; margin: auto; }
+h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; margin: 0; }
+header p { margin: 0; color: var(--soft); font-size: .875rem; }
+header a { margin-left: auto; color: var(--pen); }
+main { display: grid; grid-template-columns: minmax(0, min(620px, calc(100vh - 210px))) minmax(340px, 1fr); gap: 32px; max-width: 1240px; margin: auto; padding: 6px 24px 24px; align-items: start; }
+#table { position: relative; }
+#boardrow { display: flex; gap: 8px; }
+#board { flex: 1; aspect-ratio: 1; min-width: 0; }
+#evalbar { width: 12px; background: #22382f; border-radius: 3px; overflow: hidden; display: flex; flex-direction: column-reverse; border: 1px solid var(--line); }
+#evalbar.flipped { flex-direction: column; }
+#evalbar i { background: #fff; height: 50%; transition: height .4s; }
+.player { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-left: 20px; font-weight: 650; }
+.player small { color: var(--soft); font-weight: 400; font-size: .875rem; }
+.player .turn { width: 9px; height: 9px; border-radius: 50%; background: var(--green); }
+#nav { display: flex; gap: 6px; padding-left: 20px; }
+#nav #flip { margin-left: auto; }
+
+button, select, textarea, input { font: inherit; color: inherit; }
+button { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--green); }
+button:disabled { opacity: .45; cursor: default; }
+button.main { background: var(--green); border-color: var(--green); color: #fff; font-weight: 700; padding: 10px 22px; }
+@media (prefers-color-scheme: dark) { button.main { color: #0e1f19; } }
+button[aria-pressed=true] { background: var(--penbg); border-color: var(--pen); color: var(--pen); }
+:focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
+
+#side { background: var(--sheet); border-radius: 4px; padding: 20px 24px; margin-top: 40px; min-width: 0; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 750; letter-spacing: -.015em; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Choix de l'adversaire */
+.bots { list-style: none; margin: 0 0 4px; padding: 0; border-top: 1px solid var(--line); }
+.bots label { display: grid; grid-template-columns: 20px 3.2rem 1fr auto; gap: 8px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.bots label:has(:checked) { background: var(--penbg); }
+.bots input { accent-color: var(--pen); }
+.bots .elo { font-variant-numeric: tabular-nums; font-weight: 700; }
+.bots .bio, .bots .score { color: var(--soft); font-size: .875rem; }
+.custom { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; padding: 10px 4px; }
+.custom input { width: 100%; accent-color: var(--pen); }
+.custom select, textarea { background: var(--mat); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+textarea { width: 100%; min-height: 90px; resize: vertical; }
+.start { margin: 16px 0; justify-content: space-between; }
+details summary { cursor: pointer; color: var(--soft); }
+.check { display: inline-flex; gap: 6px; align-items: center; font-size: .9rem; }
+
+/* Coach */
+#coach { min-height: 190px; }
+#coach ul { margin: 0 0 10px; padding-left: 1.1em; }
+#coach li { margin-bottom: 5px; }
+#coach p { margin: 0 0 8px; max-width: 65ch; }
+.mark { color: var(--pen); font-weight: 750; }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+.evalword { color: var(--soft); font-size: .9rem; }
+.line { display: flex; flex-wrap: wrap; gap: 3px; align-items: baseline; margin: 2px 0 12px; font-size: .925rem; }
+.line button { padding: 1px 6px; border-color: transparent; background: var(--penbg); color: var(--pen); }
+.tools { padding: 12px 0; border-top: 1px solid var(--line); }
+
+/* Feuille de partie */
+#moves { max-height: 250px; overflow-y: auto; border-top: 1px solid var(--line); scrollbar-width: thin; position: relative; }
+#moves table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+#moves th { width: 2.8rem; color: var(--soft); font-weight: 400; text-align: right; padding-right: 10px; }
+#moves tr { border-bottom: 1px solid var(--line); }
+#moves td { padding: 0; }
+#moves button { border: 0; border-radius: 0; background: none; width: 100%; text-align: left; padding: 4px 8px; }
+#moves button[aria-current] { background: var(--penbg); }
+.opening { margin: 12px 0 6px; font-size: .9rem; color: var(--soft); }
+#graph { width: 100%; height: 72px; display: block; margin: 8px 0; background: #22382f; cursor: pointer; border-radius: 3px; }
+#graph path { fill: #eef3e6; } #graph line { stroke: #7fa8ff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.scores { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 20px; margin: 8px 0; }
+.scores b { text-align: right; }
+
+#promo { position: absolute; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--sheet); padding: 12px; border-radius: 8px; border: 2px solid var(--green); display: flex; gap: 8px; }
+
+/* Échiquier (chessground) */
+cg-board { border-radius: 3px; background: conic-gradient(var(--dark) 25%, var(--light) 0 50%, var(--dark) 0 75%, var(--light) 0) 0 0 / 25% 25%; }
+cg-board square.last-move { background: rgba(255, 214, 70, .48); }
+cg-board square.selected { background: rgba(36, 70, 168, .5); }
+cg-board square.check { background: radial-gradient(circle, #e02b20 10%, rgba(224, 43, 32, 0) 75%); }
+cg-board square.move-dest { background: radial-gradient(rgba(24, 49, 42, .42) 20%, transparent 21%); }
+cg-board square.oc.move-dest { background: radial-gradient(transparent 0 78%, rgba(24, 49, 42, .42) 79%); }
+cg-board square.move-dest:hover { background: rgba(36, 70, 168, .35); }
+.cg-wrap coords { font: 600 11px 'Schibsted Grotesk Variable', sans-serif; opacity: 1; text-transform: none; color: #18312a; }
+.cg-wrap coords.files { left: 0; bottom: 0; text-align: left; text-transform: none; }
+.cg-wrap coords.files coord { padding-left: 3px; }
+.cg-wrap coords.ranks { left: auto; right: 2px; top: 1px; width: auto; }
+.cg-wrap coords.ranks coord { transform: none; }
+
+@media (max-width: 900px) {
+  main { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 4px 10px 20px; }
+  header { padding: 10px 12px 0; } #side { margin-top: 0; padding: 16px; }
+  .bots label { grid-template-columns: 20px 3rem 1fr; } .bots .score { grid-column: 3; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
